@@ -36,7 +36,7 @@ def main():
     report = HERE / 'installer-reports' / ('tempfix-' + version)
     compile_launcher(Path(core['file']).name, runtime['sha256'],
                      [Path(a['file']).name for a in slices], exe, report)
-    checksums = output / 'SHA256SUMS.txt'
+    checksums = output / 'TEMP-FIX-SHA256SUMS.txt'
     checksums.write_text(digest(exe) + '  ' + exe.name + '\n', encoding='utf-8')
     guide = output / 'TEMP-FIX-README.txt'
     guide.write_text(

@@ -32,7 +32,7 @@
 
 若仍失败，在资源管理器地址栏输入 `%LOCALAPPDATA%\EnglishLearningSetup`，打开最近的 `run-...` 文件夹，保留完整报错及 `bootstrap.log`、`setup.log`（若已生成）。分享前检查个人路径等信息；不要附带 API Key 或个人学习数据库。安装完成并退出安装器后，可自行删除对应的单次 `run-...` 目录。
 
-发布页同时提供 ZIP 的 `.sha256` 校验文件，ZIP 内提供 EXE 的 `SHA256SUMS.txt`。
+发布页同时提供 ZIP 的 `.sha256` 校验文件，ZIP 内提供 EXE 的 `TEMP-FIX-SHA256SUMS.txt`，不会覆盖原安装包的校验文件。
 
 开发参考：[Inno 的临时目录选择](https://jrsoftware.org/ishelp/topic_isxfunc_gettempdir.htm)、[Windows 的临时路径规则](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-gettemppathw)。
 
