@@ -92,18 +92,10 @@ function launch(key) {
   });
 }
 async function ready(key) {
-  const deadline=Date.now()+480000;
-  while(Date.now()<deadline) {
-    const item=processes.get(key);if(item.error||item.process.exitCode!==null)throw new Error(`${labels[key]} 启动失败，请点击“查看日志”，查看 ${key}.log。`);
-    try {
-      let endpoint='/health';if(key==='web')endpoint='/api/health';if(key==='tts')endpoint='/docs';
-      if(key==='tts')endpoint='/health';
-      const response=await fetch(`http://127.0.0.1:${runtime.ports[key]}${endpoint}`,{signal:AbortSignal.timeout(2500)});
-      if(response.ok){if(key==='ai'){const value=await response.json();if(value.loadError||value.transcriberLoadError||value.wordTiming?.error)throw new Error(value.loadError||value.transcriberLoadError||value.wordTiming?.error);if(value.modelReady&&value.transcriberReady&&value.ttsReady&&value.wordTiming?.ready)return;}else if(key==='coach'){const value=await response.json();if(value.ready&&value.localLlmEnabled===false)return;}else if(key==='tts'){if((await response.json()).ttsReady)return;}else return;}
-    }catch{}
-    await delay(1200);
-  }
-  throw new Error(`${labels[key]} 加载超时，请查看日志、检查显卡驱动后重试。`);
+  return require('./startup-readiness.cjs').waitForService({
+    key, label: labels[key], processState: () => processes.get(key),
+    url: `http://127.0.0.1:${runtime.ports[key]}${key === 'web' ? '/api/health' : '/health'}`,
+  });
 }
 async function stopAll() {
   stopping=true;

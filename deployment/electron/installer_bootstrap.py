@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -21,6 +22,25 @@ def digest(path):
 
 def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def compile_launcher(core_name, runtime_sha256, slices, launcher, report):
+    """Compile only the small entry point; leave every Inno data slice intact."""
+    for name in [core_name, *slices]:
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', name):
+            raise ValueError('Installer component names must be plain filenames')
+    if not slices or not re.fullmatch(r'[a-fA-F0-9]{64}', runtime_sha256):
+        raise ValueError('A runtime checksum and data slices are required')
+    report.mkdir(parents=True, exist_ok=True)
+    launcher.parent.mkdir(parents=True, exist_ok=True)
+    source = (HERE / 'installer/SetupBootstrap.cs').read_text(encoding='utf-8')
+    source = source.replace('__CORE_NAME__', core_name).replace('__RUNTIME_SHA256__', runtime_sha256.lower())
+    source = source.replace('__SLICES__', ', '.join(json.dumps(name) for name in slices))
+    generated = report / 'SetupBootstrap.generated.cs'
+    generated.write_text(source, encoding='utf-8-sig')
+    compiler = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x64', '/optimize+',
+                    '/reference:System.Windows.Forms.dll', '/out:' + str(launcher), str(generated)], check=True)
 
 
 def finish_distribution(release):
@@ -49,14 +69,8 @@ def finish_distribution(release):
     shutil.copy2(redist, shipped_redist)
     artifacts.append({"file": "prerequisites/" + redist.name, "bytes": shipped_redist.stat().st_size, "sha256": verification["sha256"].lower()})
     slices = [item["file"].removeprefix("files/") for item in artifacts if item["file"].endswith(".bin")]
-    source = (HERE / "installer/SetupBootstrap.cs").read_text(encoding="utf-8")
-    source = source.replace("__CORE_NAME__", core["file"]).replace("__RUNTIME_SHA256__", verification["sha256"].lower())
-    source = source.replace("__SLICES__", ", ".join(json.dumps(name) for name in slices))
-    generated = report / "SetupBootstrap.generated.cs"
-    generated.write_text(source, encoding="utf-8-sig")
-    compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     launcher = output / core["file"]
-    subprocess.run([str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/reference:System.Windows.Forms.dll", "/out:" + str(launcher), str(generated)], check=True)
+    compile_launcher(core['file'], verification['sha256'], slices, launcher, report)
     artifacts.insert(0, {"file": launcher.name, "bytes": launcher.stat().st_size, "sha256": digest(launcher)})
     check = report / "bootstrap-check.json"
     subprocess.run([str(launcher), "--check-runtime", str(check)], check=True, timeout=30)
